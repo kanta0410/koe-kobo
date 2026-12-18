@@ -1,0 +1,29 @@
+name: windows-clean-install
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  install-and-speak:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: install.ps1(Windows PowerShell 5.1 で、何も無い状態から)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1
+      - name: 自動テスト
+        run: .venv\Scripts\python.exe -m unittest discover -s tests
+      - name: 本物の声を1文作る
+        run: .venv\Scripts\python.exe tools\smoke.py
+      - name: 台本と MCP の部品が読めること
+        run: .venv\Scripts\python.exe -c "import webview, koe.desktop, koe.mcp_server, koe.train"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample-output
+          path: output/**/*.wav
+          retention-days: 7

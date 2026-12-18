@@ -1,0 +1,30 @@
+こえ工房 ライセンス / Koe Kobo License
+
+Copyright (c) 2026 kanta0410. All rights reserved. 無断での利用を禁じます。
+
+このソースコードは、内容を確認できるように公開しています。オープンソースではありません。
+
+許可すること
+- コードと文書を読むこと
+- 個人が、自分の PC で、営利目的でなく、自分で試すために動かすこと
+
+著作権者の書面(電子メールを含む)の許可がないと、できないこと
+- 商用利用(業務での利用、収益化する動画・音声・サービスの制作を含む)
+- 再配布、販売、貸与、サブライセンス
+- 改変版の公開や配布、他の製品やサービスへの組み込み
+- 本ソフトウェアを使ったサービスの提供
+
+有料で納品を受けた人の利用の範囲は、その納品時の取り決めによります。
+本人の許可がない声の登録・読み上げ・学習は、どの場合も禁じます。
+
+本ソフトウェアは現状のまま提供し、いかなる保証もしません。使って生じた損害について、
+著作権者は法律が許す範囲で責任を負いません。
+
+第三者のソフトウェアとモデルは、それぞれのライセンスに従います(THIRD_PARTY_NOTICES.md)。
+
+---
+English summary: Source-available, not open source. You may read the code and run it for your own
+personal, non-commercial evaluation. Commercial use, redistribution, distribution of modified versions,
+incorporation into other products or services, and offering it as a service require prior written
+permission. Provided "as is", without warranty. Third-party components keep their own licenses.
+The Japanese text prevails.

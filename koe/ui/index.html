@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="ja" data-design="classic">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>こえ工房</title>
+<link rel="icon" href="data:,">
+<style>
+body { font-family: "MS PGothic", "MS UI Gothic", sans-serif; font-size: 16px; line-height: 1.6; max-width: 960px; margin: 8px auto; padding: 0 12px; color: #000; background: #fff; }
+[hidden] { display: none !important; }
+h1 { font-size: 20px; margin: 8px 0; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+p { margin: 0 0 8px; }
+.sub { font-size: 13px; color: #444; }
+[role=tablist] { border-bottom: 1px solid #000; margin-bottom: 12px; }
+[role=tab] { margin-right: 4px; }
+[role=tab][aria-selected=true] { font-weight: bold; text-decoration: underline; }
+button, input, select, textarea { font: inherit; }
+input[type=text], input[type=number], select, textarea { width: 100%; box-sizing: border-box; }
+textarea { min-height: 110px; }
+label.field, .label { display: block; margin: 10px 0 2px; font-weight: bold; }
+audio { display: block; width: 100%; margin-top: 4px; }
+.card { border: 1px solid #888; padding: 12px; margin-bottom: 12px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 700px) { .two { grid-template-columns: minmax(0, 1fr); } }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+fieldset { border: 1px solid #888; margin: 10px 0 0; }
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.chips small { color: #555; }
+.notice, .alert, .errors { border: 1px solid #000; padding: 6px 10px; margin: 8px 0; }
+.alert, .errors, .red { color: #b00000; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.spinner { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 2px solid #ccc; border-top-color: #000; border-radius: 50%; animation: spin .9s linear infinite; }
+@keyframes spin { to { rotate: 1turn; } }
+progress { width: 100%; }
+ol.items { list-style: none; padding: 0; margin: 8px 0 0; }
+ol.items li { border-top: 1px solid #aaa; padding: 8px 0; }
+.check { display: flex; gap: 6px; margin-top: 10px; }
+.top { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+.top select { width: auto; }
+.row input[type=text] { flex: 1 1 260px; width: auto; }
+</style>
+<style>/*THEMES*/</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>こえ工房</h1>
+    <label class="sub">見た目 <select id="design"></select></label>
+  </div>
+  <div id="colab-bar" class="notice" hidden>
+    <span id="colab-text" role="status"></span> <span id="colab-left"></span>
+    <button type="button" id="colab-disconnect">切断する</button>
+  </div>
+  <p id="engine-alert" class="alert" role="alert" hidden></p>
+  <p id="engine-note" class="sub" hidden></p>
+  <p id="offline" class="alert" role="alert" hidden>アプリとつながりません。こえ工房を開き直してください。</p>
+  <nav>
+    <div role="tablist" aria-label="やること">
+      <button type="button" role="tab" id="tab-make" aria-controls="panel-make" aria-selected="true">作る</button>
+      <button type="button" role="tab" id="tab-batch" aria-controls="panel-batch" aria-selected="false" tabindex="-1">大量生成</button>
+      <button type="button" role="tab" id="tab-voice" aria-controls="panel-voice" aria-selected="false" tabindex="-1">声を足す</button>
+    </div>
+  </nav>
+</header>
+
+<main>
+  <div class="notice" id="no-voice" hidden>
+    まだ声がありません。はじめに「声を足す」で、あなたの声を登録してください。
+    <button type="button" data-go="voice">声を足す</button>
+  </div>
+
+  <section role="tabpanel" id="panel-make" aria-labelledby="tab-make">
+    <div class="two">
+      <form id="make-form" class="card">
+        <label class="field" for="make-text" style="margin-top:0">読み上げる文章</label>
+        <textarea id="make-text" rows="6" maxlength="300" placeholder="ここに文章を入れてください"></textarea>
+        <div class="sub"><span id="make-count">0</span> / 300 字</div>
+        <label class="field" for="make-voice">声</label>
+        <select id="make-voice"></select>
+        <fieldset>
+          <legend class="label">型(読み方)</legend>
+          <p class="sub">型を押すと、今の声で見本が流れます。</p>
+          <div class="chips" id="make-styles"></div>
+          <p id="sample-status" class="sub" role="status"></p>
+        </fieldset>
+        <fieldset>
+          <legend class="label">作る場所</legend>
+          <label><input type="radio" name="device" value="local" checked> この PC(1本20秒〜)</label><br>
+          <label><input type="radio" name="device" value="colab"> Colab の T4(声と文章が、あなたの Google アカウントの Colab に上がります)</label><br>
+          <label><input type="checkbox" class="keep"> 連続生成モード(Colab につないだままにする。10分使わないと自動で切れます)</label>
+        </fieldset>
+        <div class="row">
+          <button type="submit" class="primary" id="make-button">作る</button>
+          <span class="sub">Ctrl+Enter でも作れます</span>
+        </div>
+        <p id="make-error" class="alert" role="alert" hidden></p>
+      </form>
+      <div class="card">
+        <h2>できた音声</h2>
+        <p id="make-empty" class="sub">左に文章を入れて「作る」を押すと、ここに新しい順で並びます。</p>
+        <div id="make-save" hidden>
+          <label class="field" for="make-dest">保存先のフォルダ(覚えておきます)</label>
+          <div class="row">
+            <input type="text" id="make-dest" class="dest" placeholder="例: C:\Users\名前\Documents\こえ">
+            <button type="button" id="make-save-button">全部まとめてダウンロード</button>
+          </div>
+          <p id="make-saved" class="notice" role="status" hidden></p>
+        </div>
+        <ol class="items" id="make-results"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section role="tabpanel" id="panel-batch" aria-labelledby="tab-batch" hidden>
+    <form id="prompt-form" class="card">
+      <h2>1. テーマと本数を決めて、AI への指示文を作る</h2>
+      <p id="style-note" class="notice" role="status" hidden></p>
+      <label class="field" for="topic">テーマ</label>
+      <input type="text" id="topic" placeholder="例: お店の開店あいさつ">
+      <div class="two">
+        <div>
+          <label class="field" for="count">本数(1〜200)</label>
+          <input type="number" id="count" min="1" max="200" value="10" required>
+        </div>
+        <div>
+          <label class="field" for="batch-style">型</label>
+          <select id="batch-style"></select>
+        </div>
+      </div>
+      <div class="row"><button type="submit">指示文を作る</button></div>
+      <div id="prompt-box" hidden>
+        <label class="field" for="prompt">指示文(コピーして、ふだん使っている AI に貼ります)</label>
+        <textarea id="prompt" rows="8" readonly></textarea>
+        <div class="row">
+          <button type="button" class="primary" id="copy">コピー</button>
+          <span id="copy-status" role="status"></span>
+        </div>
+      </div>
+    </form>
+
+    <form id="batch-form" class="card">
+      <h2>2. AI の返事を貼る</h2>
+      <label class="field" for="script">AI の返事(そのまま全部貼って大丈夫です)</label>
+      <textarea id="script" rows="8"></textarea>
+      <h2 style="margin-top:28px">3. まとめて作る</h2>
+      <label class="field" for="batch-voice">声</label>
+      <select id="batch-voice"></select>
+      <fieldset>
+        <legend>作る場所</legend>
+        <label><input type="radio" name="device" value="colab" checked> Colab の T4(速い。準備に約5分、そのあと1本数秒)</label><br>
+        <label><input type="radio" name="device" value="local"> この PC(遅い。1本20秒〜)</label><br>
+        <label><input type="checkbox" class="keep"> 連続生成モード(Colab につないだままにする。次の台本は準備なしで始まります)</label>
+        <p class="sub">Colab を選ぶと、この声と台本があなたの Google アカウントの Colab に上がります。終わると GPU は自動で止まります(連続生成モードは、10分使わないか「切断する」で止まります)。作っている間はアプリを開いたままにしてください。</p>
+      </fieldset>
+      <div class="row"><button type="submit" class="primary" id="batch-button">まとめて作る</button></div>
+      <div id="batch-error" class="errors" role="alert" hidden></div>
+    </form>
+
+    <div class="card" id="progress-card" hidden>
+      <h2 id="batch-title">作っています</h2>
+      <progress id="bar" value="0" max="100" aria-labelledby="batch-title"></progress>
+      <p><strong id="batch-percent">0%</strong></p>
+      <p><span class="spinner" id="batch-spinner" aria-hidden="true"></span><span id="batch-status"></span></p>
+      <div class="row">
+        <button type="button" id="cancel">中止</button>
+        <button type="button" id="open-folder">フォルダを開く</button>
+      </div>
+      <p id="progress-error" class="alert" role="alert" hidden></p>
+      <div id="batch-after" hidden>
+        <label class="field" for="batch-dest">保存先のフォルダ(覚えておきます)</label>
+        <div class="row">
+          <input type="text" id="batch-dest" class="dest" placeholder="例: C:\Users\名前\Documents\こえ">
+          <button type="button" class="primary" id="batch-save-button">まとめてダウンロード</button>
+        </div>
+        <p id="batch-saved" class="notice" role="status" hidden></p>
+        <div class="row"><button type="button" id="batch-more">追加で生成しますか?</button></div>
+      </div>
+      <ol class="items" id="batch-items"></ol>
+    </div>
+  </section>
+
+  <section role="tabpanel" id="panel-voice" aria-labelledby="tab-voice" hidden>
+    <form id="voice-form" class="card">
+      <h2>あなたの声を登録する</h2>
+      <p>静かな部屋で 30 秒ほど、ふだんの調子で話した録音が目安です。</p>
+      <label class="field" for="voice-name">声の名前</label>
+      <input type="text" id="voice-name" maxlength="40" placeholder="例: わたし" required>
+      <label class="field" for="voice-file">音声ファイル(wav, m4a, mp3 など)</label>
+      <input type="file" id="voice-file" accept=".wav,.m4a,.mp3,.flac,.ogg,.aac,.mp4" required>
+      <label class="check">
+        <input type="checkbox" id="consent" required>
+        <span>これは自分の声、または本人の許可をもらった声です</span>
+      </label>
+      <div class="row"><button type="submit" class="primary" id="voice-button">登録する</button></div>
+      <p id="voice-error" class="alert" role="alert" hidden></p>
+      <div id="voice-done" class="notice" role="status" hidden>
+        <span id="voice-done-text"></span>
+        <button type="button" data-go="make">この声で作る</button>
+      </div>
+    </form>
+    <div class="card">
+      <h2>登録した声</h2>
+      <ul id="voice-list"></ul>
+      <p id="export-note" class="notice" role="status" hidden></p>
+      <p class="sub">もっと似せたいときは、任意で追加学習ができます。Google Colab(無料枠の T4)を使い、コマンドは <code>.venv\Scripts\python.exe -m koe.train --voice 名前 --clips 録音フォルダ</code> です。</p>
+    </div>
+    <form id="pack-form" class="card">
+      <h2>声のパックを読み込む</h2>
+      <p>もらった <code>.koevoice</code> ファイルを読み込むと、学習した声がすぐ使えます。</p>
+      <label class="field" for="pack-file">声のパック</label>
+      <input type="file" id="pack-file" accept=".koevoice" required>
+      <label class="check">
+        <input type="checkbox" id="pack-consent" required>
+        <span>この声の本人の許可があります</span>
+      </label>
+      <div class="row"><button type="submit" id="pack-button">読み込む</button></div>
+      <p id="pack-error" class="alert" role="alert" hidden></p>
+      <p id="pack-done" class="notice" role="status" hidden></p>
+    </form>
+  </section>
+</main>
+
+<dialog id="overwrite" aria-labelledby="overwrite-title">
+  <h2 id="overwrite-title">同じ名前の声があります</h2>
+  <p>入れ直すと、前の録音と追加学習の結果は消えます。</p>
+  <div class="row">
+    <button type="button" id="overwrite-no" autofocus>やめる</button>
+    <button type="button" id="overwrite-yes">入れ直す</button>
+  </div>
+</dialog>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const MAX_FILE = 50 * 1024 * 1024;
+
+let state = { voices: [], styles: [], engine: { ready: false, message: "" } };
+let loaded = false;
+let batchJob = null;
+let batchBusy = false;
+const madeJobs = [];  // 「作る」でできたもの(まとめて保存する分)
+
+// 利用者の文章は、文字(テキストノード)としてだけ画面に入れる
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+function show(node, message = "") {
+  node.textContent = message;
+  node.hidden = !message;
+}
+
+async function api(path, body) {
+  let response;
+  try {
+    response = await fetch(path, body === undefined ? undefined : {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+  } catch {
+    $("offline").hidden = false;
+    throw Object.assign(new Error("アプリとつながりません"), { offline: true });
+  }
+  $("offline").hidden = true;
+  const data = await response.json();
+  if (!response.ok) throw Object.assign(new Error(data.error), { status: response.status, errors: data.errors });
+  return data;
+}
+
+// ---- タブ ----
+const tabs = [...document.querySelectorAll("[role=tab]")];
+
+function openTab(name, focus = false) {
+  for (const tab of tabs) {
+    const on = tab.id === `tab-${name}`;
+    tab.setAttribute("aria-selected", on);
+    tab.tabIndex = on ? 0 : -1;
+    $(tab.getAttribute("aria-controls")).hidden = !on;
+    if (on && focus) tab.focus();
+  }
+  $("no-voice").hidden = !loaded || state.voices.length > 0 || name === "voice";
+}
+const currentTab = () => tabs.find((t) => t.getAttribute("aria-selected") === "true").id.slice(4);
+
+for (const [i, tab] of tabs.entries()) {
+  tab.addEventListener("click", () => openTab(tab.id.slice(4)));
+  tab.addEventListener("keydown", (e) => {
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    openTab(tabs.at(next % tabs.length).id.slice(4), true);
+  });
+}
+for (const button of document.querySelectorAll("[data-go]")) {
+  button.addEventListener("click", () => openTab(button.dataset.go, true));
+}
+
+// ---- 状態 ----
+function fillSelect(select, options, selected = select.value) {
+  select.replaceChildren(...options.map(([value, label]) => el("option", { value }, label)));
+  if (options.some(([value]) => value === selected)) select.value = selected;
+}
+
+function updateButtons() {
+  const usable = state.engine.ready && state.voices.length > 0;
+  $("make-button").disabled = !usable;
+  $("batch-button").disabled = !usable || batchBusy;
+}
+
+function voiceRow(voice) {
+  const button = el("button", { type: "button" }, "パックにして書き出す");
+  button.addEventListener("click", async () => {
+    try {
+      const { path } = await api("/api/export", { name: voice.name });
+      show($("export-note"), `書き出しました: ${path}(声そのものです。本人の許可がある相手にだけ渡してください)`);
+    } catch (error) {
+      show($("export-note"), error.message);
+    }
+  });
+  const samples = el("button", { type: "button" }, "型の見本をまとめて作る(Colab)");
+  const bar = el("progress", { value: 0, max: 100, hidden: true });
+  const note = el("span", { className: "sub" });
+  samples.addEventListener("click", async () => {
+    if (!confirm("この声があなたの Google アカウントの Colab に上がります。よいですか?")) return;
+    samples.disabled = true;
+    bar.hidden = false;
+    try {
+      const { job_id: jobId } = await api("/api/samples", { voice: voice.name, device: "colab" });
+      const job = await follow(jobId, (now) => {
+        bar.value = now.percent;
+        note.textContent = ` ${now.percent}% ・ ${now.stage}`;
+      });
+      note.textContent = job.done === job.total ? " 見本ができました" : ` 作れなかったものがあります: ${job.stage}`;
+    } catch (error) {
+      note.textContent = ` ${error.message}`;
+      samples.disabled = false;
+    }
+  });
+  return el("li", {}, voice.lora ? `${voice.name}(追加学習あり) ` : `${voice.name} `, button, " ", samples,
+    el("br"), bar, note);
+}
+
+const sampleAudio = new Audio();
+let sampleTurn = 0;
+async function playSample(style) {
+  const turn = ++sampleTurn;  // 後から押した型を優先する
+  const voice = $("make-voice").value;
+  if (!voice || !state.engine.ready) return;
+  const note = $("sample-status");
+  sampleAudio.pause();
+  try {
+    let answer = await api("/api/sample", { voice, style });
+    while (!answer.url) {
+      note.textContent = `「${style}」の見本を作っています…(初回だけ)`;
+      const job = await api(`/api/jobs/${answer.job_id}`);
+      if (turn !== sampleTurn) return;
+      if (job.failed || job.status === "cancelled") throw new Error(job.items[0].error || "作れませんでした");
+      if (job.status === "done") answer = await api("/api/sample", { voice, style });
+      else await new Promise((resolve) => setTimeout(resolve, 700));
+    }
+    if (turn !== sampleTurn) return;
+    note.textContent = "";
+    sampleAudio.src = `${answer.url}?t=${Date.now()}`;
+    await sampleAudio.play();
+  } catch (error) {
+    note.textContent = error.message;
+  }
+}
+
+function render() {
+  const { voices, styles, engine } = state;
+  show($("engine-alert"), engine.ready ? "" : engine.message);
+  show($("engine-note"), engine.ready && engine.name === "fake" ? engine.message : "");
+
+  const options = voices.map((v) => [v.name, v.name]);
+  for (const select of [$("make-voice"), $("batch-voice")]) {
+    fillSelect(select, options.length ? options : [["", "(声がまだありません)"]]);
+  }
+  if (!$("make-styles").childElementCount) {
+    $("make-styles").append(...styles.map((name, i) => el("label", {},
+      el("input", { type: "radio", name: "style", value: name, checked: i === 0 }),
+      el("span", {}, name, " ", el("small", {}, `「${state.samples[name]}」`)))));
+    $("make-styles").addEventListener("click", (e) => {
+      if (e.target.matches("input[name=style]")) playSample(e.target.value);
+    });
+    fillSelect($("batch-style"), [["", "おまかせ(いろいろ混ぜる)"], ...styles.map((s) => [s, s])]);
+  }
+  $("voice-list").replaceChildren(...(voices.length
+    ? voices.map(voiceRow)
+    : [el("li", {}, "まだありません")]));
+  updateButtons();
+  openTab(currentTab());
+}
+
+async function refresh() {
+  state = await api("/api/state");
+  const first = !loaded;
+  loaded = true;
+  render();
+  if (first && !state.voices.length) openTab("voice");
+}
+
+// 準備中(モデルの読み込みなど)やつながらない間は、何度か確かめる
+async function watchState() {
+  for (;;) {
+    if (!loaded || !state.engine.ready) await refresh().catch(() => {});
+    await sleep(3000);
+  }
+}
+
+// ---- ジョブを終わるまで追う ----
+async function follow(jobId, onUpdate) {
+  for (;;) {
+    try {
+      const job = await api(`/api/jobs/${encodeURIComponent(jobId)}`);
+      onUpdate(job);
+      if (job.status === "done" || job.status === "cancelled") return job;
+    } catch (error) {
+      if (!error.offline) throw error;
+    }
+    await sleep(500);
+  }
+}
+
+const player = (jobId, item) => el("audio", {
+  controls: true, preload: "metadata",
+  src: `/audio/${encodeURIComponent(jobId)}/${encodeURIComponent(item.file)}`,
+});
+
+async function openFolder(jobId, errorNode) {
+  try {
+    await api("/api/open", { job_id: jobId });
+  } catch (error) {
+    show(errorNode, error.message);
+  }
+}
+
+// ---- 作る ----
+$("make-text").addEventListener("input", () => { $("make-count").textContent = $("make-text").value.length; });
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.repeat && currentTab() === "make") {
+    e.preventDefault();
+    if (!$("make-button").disabled) $("make-form").requestSubmit();
+  }
+});
+
+function toBatch(voice, style) {
+  $("batch-style").value = style;
+  $("batch-voice").value = voice;
+  $("prompt-box").hidden = true;
+  show($("style-note"), `型は「${style}」、声は「${voice}」にしました。テーマを入れて指示文を作ってください。`);
+  openTab("batch");
+  $("topic").focus();
+}
+
+$("make-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = $("make-text").value.trim();
+  const voice = $("make-voice").value;
+  const style = new FormData(e.target).get("style");
+  show($("make-error"), text ? "" : "文章を入れてください");
+  if (!text) return $("make-text").focus();
+
+  let jobId;
+  try {
+    const device = new FormData(e.target).get("device");
+    ({ job_id: jobId } = await api("/api/speak", { text, voice, style, device, keep: keepOn() }));
+    watchColab();
+  } catch (error) {
+    return show($("make-error"), error.errors?.[0]?.message ?? error.message);
+  }
+  const started = Date.now();
+  const elapsed = el("span");
+  const bar = el("progress", { value: 0, max: 100 });
+  const waiting = el("p", {}, bar, el("br"), elapsed);
+  const card = el("li", {}, el("p", { className: "text" }, text),
+    el("div", { className: "sub" }, `${voice} ・ ${style}`), waiting);
+  $("make-results").prepend(card);
+  $("make-empty").hidden = true;
+
+  let latest = { percent: 0, stage: "順番待ち" };
+  const tick = () => { elapsed.textContent = `${latest.percent}% ・ ${latest.stage} ・ ${Math.floor((Date.now() - started) / 1000)} 秒`; bar.value = latest.percent; };
+  tick();
+  const timer = setInterval(tick, 500);
+  try {
+    const job = await follow(jobId, (now) => { latest = now; tick(); });
+    const [item] = job.items;
+    if (item.status !== "done") {
+      waiting.replaceWith(el("p", { className: "red" }, `作れませんでした: ${item.error ?? "中止しました"}`));
+      return;
+    }
+    const audio = player(jobId, item);
+    const again = el("button", { type: "button" }, "この型で大量生成");
+    again.addEventListener("click", () => toBatch(voice, style));
+    const folder = el("button", { type: "button" }, "フォルダを開く");
+    folder.addEventListener("click", () => openFolder(jobId, $("make-error")));
+    const more = el("button", { type: "button" }, "追加で生成しますか?");
+    more.addEventListener("click", () => {
+      $("make-text").focus();
+      $("make-text").select();
+    });
+    madeJobs.push(jobId);
+    $("make-save").hidden = false;
+    waiting.replaceWith(audio, el("div", { className: "row" }, more, again, folder));
+    // 自動再生を止める設定のときは、再生ボタンで聞ける
+    if (currentTab() === "make") audio.play().catch(() => {});
+  } catch (error) {
+    waiting.replaceWith(el("p", { className: "red" }, error.message));
+  } finally {
+    clearInterval(timer);
+  }
+});
+
+// ---- 大量生成 ----
+$("prompt-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const query = new URLSearchParams({ topic: $("topic").value, count: $("count").value, style: $("batch-style").value });
+  try {
+    $("prompt").value = (await api(`/api/prompt?${query}`)).prompt;
+    $("prompt-box").hidden = false;
+    $("copy-status").textContent = "";
+  } catch (error) {
+    show($("style-note"), error.message);
+  }
+});
+
+$("copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("prompt").value);
+    $("copy-status").textContent = "コピーしました。AI に貼ってください。";
+  } catch {
+    $("prompt").select();
+    $("copy-status").textContent = "選んだ状態にしました。Ctrl+C でコピーしてください。";
+  }
+});
+
+function showScriptError(error) {
+  const box = $("batch-error");
+  const rows = (error.errors ?? []).map((e) => el("li", {}, `${e.line ? `${e.line}件目` : "全体"}: ${e.message}`));
+  box.replaceChildren(el("strong", {}, rows.length ? "台本を直してください" : error.message),
+    ...(rows.length ? [el("ul", {}, ...rows)] : []));
+  box.hidden = false;
+}
+
+function duration(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  return s < 60 ? `${s} 秒` : `${Math.floor(s / 60)} 分 ${s % 60} 秒`;
+}
+
+const LABEL = { waiting: "順番待ち", running: "作っています…", cancelled: "中止しました" };
+
+// 変わった行だけ描き直す(再生中の音を止めないため)
+function showProgress(job) {
+  const list = $("batch-items");
+  if (!list.childElementCount) {
+    list.append(...job.items.map((item, i) => el("li", {},
+      el("p", { className: "text" }, `${i + 1}. ${item.text}`),
+      el("div", { className: "sub" }, item.style),
+      el("div"))));
+  }
+  job.items.forEach((item, i) => {
+    const row = list.children[i];
+    if (row.dataset.status === item.status) return;
+    row.dataset.status = item.status;
+    const body = row.lastElementChild;
+    if (item.status === "done") body.replaceChildren(player(job.id, item));
+    else if (item.status === "failed") body.replaceChildren(el("span", { className: "red" }, `失敗: ${item.error}`));
+    else body.replaceChildren(el("span", { className: "sub" }, LABEL[item.status]));
+  });
+
+  const finished = job.status === "done" || job.status === "cancelled";
+  $("bar").value = job.percent;
+  $("batch-percent").textContent = `${job.percent}%`;
+  $("batch-title").textContent = job.status === "cancelled" ? "中止しました"
+    : !finished ? "作っています" : job.failed ? "終わりました(失敗があります)" : "できました";
+  const parts = [`${job.done} / ${job.total} 本`];
+  if (!finished) parts.unshift(job.stage);
+  else if (job.failed && job.device === "colab") parts.unshift(job.stage);
+  if (job.failed) parts.push(`失敗 ${job.failed} 本`);
+  if (!finished) parts.push(job.eta_seconds === null ? "残り時間は計算中" : `残り約 ${duration(job.eta_seconds)}`);
+  parts.push(`経過 ${duration(job.elapsed_seconds)}`);
+  $("batch-status").textContent = parts.join(" ・ ");
+  $("batch-spinner").hidden = finished;
+  $("cancel").hidden = finished;
+  $("batch-after").hidden = !finished;
+}
+
+$("batch-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("batch-error").hidden = true;
+  batchBusy = true;
+  updateButtons();
+  try {
+    if (!$("script").value.trim()) throw new Error("AI の返事を貼ってください");
+    const { job_id: jobId } = await api("/api/batch", { script: $("script").value, voice: $("batch-voice").value,
+      device: new FormData(e.target).get("device"), keep: keepOn() });
+    watchColab();
+    batchJob = jobId;
+    $("batch-items").replaceChildren();
+    show($("progress-error"));
+    show($("batch-saved"));
+    $("batch-after").hidden = true;
+    $("cancel").disabled = false;
+    $("progress-card").hidden = false;
+    $("progress-card").scrollIntoView();
+    try {
+      await follow(jobId, showProgress);
+    } catch (error) {
+      show($("progress-error"), error.message);
+    }
+  } catch (error) {
+    showScriptError(error);
+  } finally {
+    batchBusy = false;
+    updateButtons();
+  }
+});
+
+$("cancel").addEventListener("click", async () => {
+  $("cancel").disabled = true;
+  try {
+    await api(`/api/jobs/${encodeURIComponent(batchJob)}/cancel`, {});
+  } catch (error) {
+    $("cancel").disabled = false;
+    show($("progress-error"), error.message);
+  }
+});
+$("open-folder").addEventListener("click", () => openFolder(batchJob, $("progress-error")));
+
+$("batch-more").addEventListener("click", () => {
+  $("script").value = "";
+  $("batch-error").hidden = true;
+  $("batch-form").scrollIntoView();
+  $("script").focus();
+});
+
+// ---- 設定と、まとめてダウンロード ----
+const keepBoxes = [...document.querySelectorAll("input.keep")];
+const destBoxes = [...document.querySelectorAll("input.dest")];
+const keepOn = () => keepBoxes[0].checked;
+
+async function loadSettings() {
+  const value = await api("/api/settings");
+  fillSelect($("design"), Object.entries(value.designs), value.design);
+  document.documentElement.dataset.design = value.design;
+  for (const box of keepBoxes) box.checked = value.keep_connected;
+  for (const box of destBoxes) box.value = value.save_dir;
+}
+const remember = (changes) => api("/api/settings", changes).catch(() => {});
+
+$("design").addEventListener("change", () => {
+  document.documentElement.dataset.design = $("design").value;
+  remember({ design: $("design").value });
+});
+for (const box of keepBoxes) {
+  box.addEventListener("change", () => {
+    for (const other of keepBoxes) other.checked = box.checked;
+    remember({ keep_connected: box.checked });
+  });
+}
+for (const box of destBoxes) {
+  box.addEventListener("change", () => {
+    for (const other of destBoxes) other.value = box.value;
+    remember({ save_dir: box.value.trim() });
+  });
+}
+
+async function saveAll(jobIds, input, note) {
+  try {
+    const { folder, count } = await api("/api/save", { job_ids: jobIds, dest: input.value.trim() });
+    show(note, `${count} 本を保存しました: ${folder}`);
+  } catch (error) {
+    show(note, error.message);
+  }
+}
+$("batch-save-button").addEventListener("click", () => saveAll([batchJob], $("batch-dest"), $("batch-saved")));
+$("make-save-button").addEventListener("click", () => saveAll(madeJobs, $("make-dest"), $("make-saved")));
+
+// ---- Colab の接続 ----
+let colabTimer = null;
+async function watchColab() {
+  clearTimeout(colabTimer);
+  let again = 3000;
+  try {
+    const colab = await api("/api/colab");
+    const left = colab.idle_seconds_left;
+    const active = colab.connected || colab.busy;
+    $("colab-bar").hidden = !(active || colab.error || colab.message);
+    const text = colab.error || (colab.connected
+      ? `Colab につながっています(${colab.busy ? colab.message : "待っています"})`
+      : colab.busy ? "Colab につないでいます" : colab.message);
+    if ($("colab-text").textContent !== text) $("colab-text").textContent = text;
+    $("colab-text").classList.toggle("red", Boolean(colab.error));
+    $("colab-left").textContent = left === null ? "" : `あと ${duration(left)}で自動で切れます`;
+    $("colab-disconnect").hidden = !active;
+    if (!active) $("colab-disconnect").disabled = false;
+    if (active) again = 1000;
+  } catch {
+    // つながらない間は、あとでもう一度
+  }
+  clearTimeout(colabTimer);
+  colabTimer = setTimeout(watchColab, again);
+}
+$("colab-disconnect").addEventListener("click", async () => {
+  $("colab-disconnect").disabled = true;
+  try {
+    await api("/api/colab/disconnect", {});
+  } catch (error) {
+    $("colab-disconnect").disabled = false;
+    $("colab-text").textContent = error.message;
+  }
+});
+
+// ---- 声を足す ----
+const readBase64 = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result.slice(reader.result.indexOf(",") + 1));
+  reader.onerror = () => reject(new Error("ファイルを読めませんでした"));
+  reader.readAsDataURL(file);
+});
+
+// voices.safe_name と同じ整え方。Windows は大文字と小文字を区別しない
+const safeName = (name) => name.replace(/[\\/:*?"<>|.\x00-\x1f]/g, "").trim().slice(0, 40).toLowerCase();
+
+function confirmOverwrite() {
+  const dialog = $("overwrite");
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise((resolve) => dialog.addEventListener("close",
+    () => resolve(dialog.returnValue === "yes"), { once: true }));
+}
+$("overwrite-yes").addEventListener("click", () => $("overwrite").close("yes"));
+$("overwrite-no").addEventListener("click", () => $("overwrite").close("no"));
+
+$("voice-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  show($("voice-error"));
+  $("voice-done").hidden = true;
+  const [file] = $("voice-file").files;
+  const name = $("voice-name").value;
+  if (file.size > MAX_FILE) return show($("voice-error"), "ファイルが大きすぎます(50MB まで)。30 秒ほどに切ってください。");
+  if (state.voices.some((v) => v.name.toLowerCase() === safeName(name)) && !(await confirmOverwrite())) return;
+
+  $("voice-button").disabled = true;
+  try {
+    const voice = await api("/api/voices", {
+      name, filename: file.name, data_base64: await readBase64(file), consent: $("consent").checked,
+    });
+    e.target.reset();
+    await refresh();
+    $("make-voice").value = $("batch-voice").value = voice.name;
+    $("voice-done-text").textContent = `「${voice.name}」を登録しました。`;
+    $("voice-done").hidden = false;
+  } catch (error) {
+    show($("voice-error"), error.message);
+  } finally {
+    $("voice-button").disabled = false;
+  }
+});
+
+$("pack-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  show($("pack-error"));
+  show($("pack-done"));
+  const [file] = $("pack-file").files;
+  $("pack-button").disabled = true;
+  try {
+    const voice = await api("/api/packs", {
+      data_base64: await readBase64(file), consent: $("pack-consent").checked,
+    });
+    e.target.reset();
+    await refresh();
+    show($("pack-done"), `「${voice.name}」を読み込みました。`);
+  } catch (error) {
+    show($("pack-error"), error.message);
+  } finally {
+    $("pack-button").disabled = false;
+  }
+});
+
+updateButtons();
+watchState();
+loadSettings().catch(() => {});
+watchColab();
+</script>
+</body>
+</html>

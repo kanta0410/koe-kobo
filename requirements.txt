@@ -1,0 +1,18 @@
+# 音声を作るのに必要な組み合わせ(学習用の依存は入れない)。Git が無くても入るように zip の固定版を使う。
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.10.0+cpu; sys_platform != 'darwin'
+torchaudio==2.10.0+cpu; sys_platform != 'darwin'
+transformers>=5.12.1,<6
+huggingface-hub>=0.34
+safetensors>=0.7
+soundfile>=0.12
+sentencepiece>=0.2
+peft>=0.18
+pyyaml>=6
+numpy
+tqdm
+av<17
+google-colab-cli==0.8.1
+pywebview>=5
+dacvae @ https://github.com/facebookresearch/dacvae/archive/414c20785fc3a28373073ea8ef7a1316eeeaca6e.zip
+silentcipher @ https://github.com/SesameAILabs/silentcipher/archive/d46d7d0893a583d8968ab3a6626e2289faec9152.zip
